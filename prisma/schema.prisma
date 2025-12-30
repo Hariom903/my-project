@@ -1,0 +1,109 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  SUPER_ADMIN
+  OWNER
+  SUPPLIER
+  CUSTOMER
+}
+
+enum BillingCycle {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum BillStatus {
+  DUE
+  PAID
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  CARD
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String?
+  email     String   @unique
+  password  String?
+  role      Role     @default(CUSTOMER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  pricing          Pricing?
+  ownedMilkEntries MilkEntry[] @relation("ownerMilkEntries")
+
+  supplierEntries MilkEntry[] @relation("supplierEntries")
+  customerEntries MilkEntry[] @relation("customerEntries")
+
+  bills      Bill[]    @relation("userBills")
+  ownedBills Bill[]    @relation("ownerBills")
+  payments   Payment[]
+}
+
+model Pricing {
+  id                Int      @id @default(autoincrement())
+  owner             User     @relation(fields: [ownerId], references: [id])
+  ownerId           Int      @unique
+  fatRateMultiplier Float?
+  basePricePerLiter Decimal?
+  createdAt         DateTime @default(now())
+}
+
+model MilkEntry {
+  id Int @id @default(autoincrement())
+
+  // Dairy Owner (who entered milk)
+  owner   User @relation("ownerMilkEntries", fields: [ownerId], references: [id])
+  ownerId Int
+
+  // Supplier milk
+  supplier   User? @relation("supplierEntries", fields: [supplierId], references: [id])
+  supplierId Int?
+
+  // Customer milk
+  customer   User? @relation("customerEntries", fields: [customerId], references: [id])
+  customerId Int?
+
+  date      DateTime
+  liters    Decimal
+  fat       Float
+  amount    Decimal?
+  createdAt DateTime @default(now())
+}
+
+model Bill {
+  id           Int          @id @default(autoincrement())
+  user         User         @relation("userBills", fields: [userId], references: [id])
+  userId       Int
+  owner        User         @relation("ownerBills", fields: [ownerId], references: [id])
+  ownerId      Int
+  periodStart  DateTime
+  periodEnd    DateTime
+  totalAmount  Decimal
+  billingCycle BillingCycle
+  status       BillStatus   @default(DUE)
+  generatedAt  DateTime     @default(now())
+  payments     Payment[]
+}
+
+model Payment {
+  id       Int           @id @default(autoincrement())
+  bill     Bill          @relation(fields: [billId], references: [id])
+  billId   Int
+  amount   Decimal
+  method   PaymentMethod
+  paidBy   User          @relation(fields: [paidById], references: [id])
+  paidById Int
+  paidAt   DateTime      @default(now())
+}
